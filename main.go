@@ -1,4 +1,4 @@
-// go-bytes 是一个零依赖的字节/进制工具。
+// go-bytes 是字节/进制工具。
 // 子命令：
 //   bytes <数值>[单位]   把带单位的容量换算成各标准单位（B/KB/MB/GB/TB）
 //   base  <数值> <from> <to>   进制转换，from/to 取 bin/dec/hex
@@ -54,11 +54,14 @@ var unitBytes = map[string]float64{
 }
 
 func cmdBytes(arg string) {
-	// 拆出数值与单位。
+	// 拆出数值与单位。按从长到短的固定顺序匹配末尾单位，
+	// 避免 map 随机遍历导致 "1.5MB" 被误判成单位 "B"（numStr="1.5M" 解析失败）。
 	numStr := arg
 	unit := "B"
-	for u := range unitBytes {
-		if strings.HasSuffix(strings.ToUpper(arg), u) {
+	upper := strings.ToUpper(arg)
+	// 长单位优先，确保 "MB" 先于 "B" 被命中
+	for _, u := range []string{"TB", "GB", "MB", "KB", "B"} {
+		if strings.HasSuffix(upper, u) {
 			unit = u
 			numStr = arg[:len(arg)-len(u)]
 			break
@@ -69,7 +72,7 @@ func cmdBytes(arg string) {
 		fmt.Fprintf(os.Stderr, "无法解析数值: %v\n", err)
 		os.Exit(1)
 	}
-	total := v * unitBytes[strings.ToUpper(unit)]
+	total := v * unitBytes[unit]
 	units := []string{"B", "KB", "MB", "GB", "TB"}
 	for _, u := range units {
 		fmt.Printf("%-3s = %.4g\n", u, total/unitBytes[u])
@@ -77,25 +80,41 @@ func cmdBytes(arg string) {
 }
 
 func cmdBase(val, from, to string) {
+	out, err := convertBase(val, from, to)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%v\n", err)
+		os.Exit(1)
+	}
+	fmt.Printf("%s(%s) = %s(%s)\n", val, strings.ToLower(from), out, strings.ToLower(to))
+}
+
+// convertBase 在 bin/dec/hex 间转换数值字符串。
+// 支持 0x / 0b 前缀；返回的小写 hex 输出。错误会通过 error 返回，便于测试。
+func convertBase(val, from, to string) (string, error) {
 	from = strings.ToLower(from)
 	to = strings.ToLower(to)
 	baseFrom := baseOf(from)
 	baseTo := baseOf(to)
 	if baseFrom == 0 || baseTo == 0 {
-		fmt.Fprintf(os.Stderr, "不支持的进制（仅 bin/dec/hex）\n")
-		os.Exit(1)
+		return "", fmt.Errorf("不支持的进制（仅 bin/dec/hex）")
 	}
-	// 统一先转成整数（用大整数会更好，这里用 uint64 足够日常）。
-	n, err := strconv.ParseUint(strings.TrimSpace(val), baseFrom, 64)
+	// 支持 0x / 0b 前缀（ParseUint 本身不认前缀，这里先剥掉）。
+	raw := strings.TrimSpace(val)
+	upper := strings.ToUpper(raw)
+	if baseFrom == 16 && strings.HasPrefix(upper, "0X") {
+		raw = raw[2:]
+	} else if baseFrom == 2 && strings.HasPrefix(upper, "0B") {
+		raw = raw[2:]
+	}
+	n, err := strconv.ParseUint(raw, baseFrom, 64)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "无法解析数值: %v\n", err)
-		os.Exit(1)
+		return "", fmt.Errorf("无法解析数值: %v", err)
 	}
 	out := strconv.FormatUint(n, baseTo)
 	if to == "hex" {
 		out = strings.ToLower(out)
 	}
-	fmt.Printf("%s(%s) = %s(%s)\n", val, from, out, to)
+	return out, nil
 }
 
 func baseOf(name string) int {
