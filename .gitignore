@@ -1,2 +1,4 @@
 go-bytes
 *.exe
+
+_*.txt
