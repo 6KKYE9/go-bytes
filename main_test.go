@@ -31,7 +31,7 @@ func TestUnitStrip(t *testing.T) {
 		{"512B", "B", 512},
 		{"10KB", "KB", 10},
 		{"3TB", "TB", 3},
-		{"42", "B", 42}, // 无单位默认 B
+		{"42", "B", 42},      // 无单位默认 B
 		{"1.5mb", "MB", 1.5}, // 小写单位也应识别
 	}
 	for _, c := range cases {

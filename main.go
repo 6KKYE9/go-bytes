@@ -1,10 +1,13 @@
 // go-bytes 是字节/进制工具。
 // 子命令：
-//   bytes <数值>[单位]   把带单位的容量换算成各标准单位（B/KB/MB/GB/TB）
-//   base  <数值> <from> <to>   进制转换，from/to 取 bin/dec/hex
+//
+//	bytes <数值>[单位]   把带单位的容量换算成各标准单位（B/KB/MB/GB/TB）
+//	base  <数值> <from> <to>   进制转换，from/to 取 bin/dec/hex
+//
 // 例：
-//   go run . bytes 1.5MB
-//   go run . base 255 dec hex
+//
+//	go run . bytes 1.5MB
+//	go run . base 255 dec hex
 package main
 
 import (
